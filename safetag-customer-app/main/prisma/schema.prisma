@@ -40,6 +40,8 @@ model User {
   auditLogs         AuditLog[]
   sessions          Session[]
   accounts          Account[] // NextAuth
+  shareCodesCreated ShareCode[]            @relation("ShareCodeCreator")
+  shareCodesUsed    ShareCode[]            @relation("ShareCodeUser")
 
   @@index([email])
   @@index([phone])
@@ -157,6 +159,7 @@ model Profile {
   emergencyEvents   EmergencyEvent[]
   scanEvents        ScanEvent[]
   locationShares    LocationShare[]
+  shareCodes        ShareCode[]
 
   @@index([safeTagId])
   @@index([publicTagId])
@@ -466,4 +469,27 @@ model AuditLog {
   @@index([action])
   @@index([targetType, targetId])
   @@index([createdAt])
+}
+
+// One-time codes an owner generates so another registered user can be linked
+// as a guardian WITHOUT anyone looking up or exposing other people's profiles.
+// Only a keyed hash of the code is stored; the code itself is shown once.
+model ShareCode {
+  id              String             @id @default(cuid())
+  codeHash        String             @unique
+  codeHint        String             // last 4 characters, for display only
+  profileId       String
+  profile         Profile            @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  createdById     String?
+  createdBy       User?              @relation("ShareCodeCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  permissionLevel GuardianPermission @default(VIEW)
+  relationship    String             @default("Guardian")
+  expiresAt       DateTime
+  usedAt          DateTime?
+  usedById        String?
+  usedBy          User?              @relation("ShareCodeUser", fields: [usedById], references: [id], onDelete: SetNull)
+  revokedAt       DateTime?
+  createdAt       DateTime           @default(now())
+
+  @@index([profileId])
 }

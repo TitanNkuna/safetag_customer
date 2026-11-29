@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 import SignOutButton from "@/components/SignOutButton";
 import AutoRefresh from "@/components/AutoRefresh";
+import AddViaCodeCard from "@/components/dashboard/AddViaCodeCard";
 
 export default async function DashboardPage() {
   const session = await getSession();
@@ -86,6 +87,8 @@ export default async function DashboardPage() {
         )}
         <h1 className="text-2xl font-bold text-slate-900">My Dashboard</h1>
         <p className="mt-1 text-sm text-slate-500">{user.email}</p>
+
+        <AddViaCodeCard />
 
         <section className="mt-8">
           <h2 className="text-lg font-semibold text-slate-800">My Profiles</h2>

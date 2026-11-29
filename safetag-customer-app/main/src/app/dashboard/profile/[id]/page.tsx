@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { canManageProfile } from "@/lib/permissions";
 import SignOutButton from "@/components/SignOutButton";
 import AutoRefresh from "@/components/AutoRefresh";
+import ShareProfileCard from "@/components/dashboard/ShareProfileCard";
 import CustomerProfilePanel from "@/components/dashboard/CustomerProfilePanel";
 
 export default async function CustomerProfilePage({
@@ -35,6 +36,41 @@ export default async function CustomerProfilePage({
     take: 10,
   });
 
+  const isOwner = profile.ownerId === session.userId;
+  let shareCodes: { id: string; hint: string; permissionLevel: string; relationship: string; expiresAt: string }[] = [];
+  let sharedWith: { id: string; maskedEmail: string; relationship: string; permissionLevel: string; linkedAt: string }[] = [];
+  if (isOwner) {
+    const [codes, links] = await Promise.all([
+      prisma.shareCode.findMany({
+        where: { profileId: id, usedAt: null, revokedAt: null, expiresAt: { gt: new Date() } },
+        orderBy: { createdAt: "desc" },
+      }),
+      prisma.guardianRelationship.findMany({
+        where: { childProfileId: id, guardianUserId: { not: null } },
+        include: { guardianUser: { select: { email: true } } },
+        orderBy: { createdAt: "desc" },
+      }),
+    ]);
+    shareCodes = codes.map((c) => ({
+      id: c.id,
+      hint: c.codeHint,
+      permissionLevel: c.permissionLevel,
+      relationship: c.relationship,
+      expiresAt: c.expiresAt.toISOString(),
+    }));
+    sharedWith = links.map((l) => {
+      const email = l.guardianUser?.email ?? "";
+      const [name = "", domain = ""] = email.split("@");
+      return {
+        id: l.id,
+        maskedEmail: email ? `${name.slice(0, 1)}***@${domain}` : "Unknown",
+        relationship: l.relationship,
+        permissionLevel: l.permissionLevel,
+        linkedAt: l.createdAt.toISOString(),
+      };
+    });
+  }
+
   return (
     <div className="min-h-screen bg-slate-50">
       <header className="border-b border-slate-200 bg-white">
@@ -55,6 +91,7 @@ export default async function CustomerProfilePage({
         </Link>
         {profile.emergencyMode && <AutoRefresh intervalMs={10000} />}
         <CustomerProfilePanel profile={JSON.parse(JSON.stringify(profile))} canEdit={canEdit} />
+        {isOwner && <ShareProfileCard profileId={profile.id} codes={shareCodes} guardians={sharedWith} />}
         <div className="mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="font-semibold text-slate-900">Shared locations</h2>
           <p className="mt-1 text-xs text-slate-500">Sent by someone who scanned the tag while emergency mode was on.</p>
