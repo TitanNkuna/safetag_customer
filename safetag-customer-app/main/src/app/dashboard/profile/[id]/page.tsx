@@ -4,6 +4,7 @@ import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { canManageProfile } from "@/lib/permissions";
 import SignOutButton from "@/components/SignOutButton";
+import AutoRefresh from "@/components/AutoRefresh";
 import CustomerProfilePanel from "@/components/dashboard/CustomerProfilePanel";
 
 export default async function CustomerProfilePage({
@@ -52,6 +53,7 @@ export default async function CustomerProfilePage({
         <Link href="/dashboard" className="text-sm text-emerald-700 hover:underline">
           ← Back to dashboard
         </Link>
+        {profile.emergencyMode && <AutoRefresh intervalMs={10000} />}
         <CustomerProfilePanel profile={JSON.parse(JSON.stringify(profile))} canEdit={canEdit} />
         <div className="mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="font-semibold text-slate-900">Shared locations</h2>
