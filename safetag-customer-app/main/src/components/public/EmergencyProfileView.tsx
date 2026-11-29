@@ -45,7 +45,7 @@ export function EmergencyProfileView({
   profileId,
 }: Props) {
   const [locationStatus, setLocationStatus] = useState<
-    "idle" | "requesting" | "shared" | "denied" | "error"
+    "idle" | "requesting" | "shared" | "denied" | "unavailable" | "timeout" | "error"
   >("idle");
 
   const displayName =
@@ -84,8 +84,13 @@ export function EmergencyProfileView({
           setLocationStatus("error");
         }
       },
-      () => setLocationStatus("denied"),
-      { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 }
+      (err) => {
+        // 1 = permission denied, 2 = position unavailable, 3 = timeout
+        if (err.code === 1) setLocationStatus("denied");
+        else if (err.code === 3) setLocationStatus("timeout");
+        else setLocationStatus("unavailable");
+      },
+      { enableHighAccuracy: false, timeout: 30000, maximumAge: 60000 }
     );
   }
 
@@ -158,7 +163,9 @@ export function EmergencyProfileView({
               {locationStatus === "idle" && "SHARE MY LOCATION"}
               {locationStatus === "requesting" && "Requesting…"}
               {locationStatus === "shared" && "✓ Location shared"}
-              {locationStatus === "denied" && "Location denied"}
+              {locationStatus === "denied" && "Location blocked - tap to retry"}
+              {locationStatus === "unavailable" && "Location unavailable - tap to retry"}
+              {locationStatus === "timeout" && "Took too long - tap to retry"}
               {locationStatus === "error" && "Could not share – try again"}
             </button>
           </div>
