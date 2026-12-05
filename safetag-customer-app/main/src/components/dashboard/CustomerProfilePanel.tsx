@@ -42,6 +42,29 @@ export default function CustomerProfilePanel({
   const [error, setError] = useState("");
   const tag = profile.nfcTags[0];
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deletingProfile, setDeletingProfile] = useState(false);
+  const [confirmName, setConfirmName] = useState("");
+
+  async function deleteProfile() {
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch(`/api/profiles/${profile.id}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirmName }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Could not delete the profile");
+        return;
+      }
+      router.push("/dashboard");
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function deleteTag() {
     if (!tag) return;
@@ -165,6 +188,65 @@ export default function CustomerProfilePanel({
           )}
           {profile.emergencyMode && (
             <p className="mt-2 text-xs text-slate-500">Turn off emergency mode before deleting the tag.</p>
+          )}
+        </div>
+      )}
+
+      {isOwner && (
+        <div className={`${card} border-red-200`}>
+          <h2 className="font-semibold text-red-800">Delete this profile</h2>
+          {!deletingProfile ? (
+            <>
+              <p className="mt-1 text-sm text-slate-600">
+                Permanently delete this profile and all of its information.
+              </p>
+              <button
+                disabled={busy || profile.emergencyMode}
+                className="mt-3 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+                onClick={() => setDeletingProfile(true)}
+              >
+                Delete profile
+              </button>
+              {profile.emergencyMode && (
+                <p className="mt-2 text-xs text-slate-500">Turn off emergency mode first.</p>
+              )}
+            </>
+          ) : (
+            <div className="mt-2">
+              <p className="text-sm text-red-700">
+                This cannot be undone. It erases the profile, its emergency contacts, sharing links, tag, scan
+                history and shared locations. Anyone you shared it with loses access, and the tag stops working.
+                Your account stays.
+              </p>
+              <label className="mt-3 block text-sm text-slate-700">
+                Type <span className="font-semibold">{profile.firstName}</span> to confirm
+              </label>
+              <input
+                className={inputClass}
+                value={confirmName}
+                onChange={(e) => setConfirmName(e.target.value)}
+                autoComplete="off"
+              />
+              <div className="mt-3 flex gap-2">
+                <button
+                  disabled={busy || confirmName.trim().toLowerCase() !== profile.firstName.trim().toLowerCase()}
+                  onClick={deleteProfile}
+                  className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+                >
+                  Yes, delete profile permanently
+                </button>
+                <button
+                  disabled={busy}
+                  className={smallBtn}
+                  onClick={() => {
+                    setDeletingProfile(false);
+                    setConfirmName("");
+                  }}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
           )}
         </div>
       )}

@@ -4,6 +4,7 @@ import { requireAuth } from "@/lib/auth";
 import { assertCanManageProfile } from "@/lib/permissions";
 import { writeAuditLog } from "@/lib/audit";
 import { profileBasicSchema } from "@/lib/validations";
+import { deleteProfileCompletely } from "@/lib/deleteProfile";
 
 export async function GET(
   _req: NextRequest,
@@ -58,6 +59,45 @@ export async function PATCH(
     return NextResponse.json({ ok: true, profile });
   } catch (err) {
     return errorResponse(err, "[profiles/:id PATCH]");
+  }
+}
+
+/** Owner only: permanently delete this profile and all of its data. */
+export async function DELETE(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const session = await requireAuth();
+    const { id } = await params;
+    const body = await req.json().catch(() => ({}));
+    const profile = await prisma.profile.findUnique({
+      where: { id },
+      select: { ownerId: true, firstName: true, safeTagId: true, emergencyMode: true },
+    });
+    if (!profile || profile.ownerId !== session.userId) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    if (
+      typeof body?.confirmName !== "string" ||
+      body.confirmName.trim().toLowerCase() !== profile.firstName.trim().toLowerCase()
+    ) {
+      return NextResponse.json({ error: "Type the profile's first name to confirm." }, { status: 400 });
+    }
+    if (profile.emergencyMode) {
+      return NextResponse.json({ error: "Turn off emergency mode before deleting this profile." }, { status: 400 });
+    }
+    await deleteProfileCompletely(id);
+    await writeAuditLog({
+      userId: session.userId,
+      action: "PROFILE_DELETED",
+      targetType: "Profile",
+      targetId: id,
+      metadata: { safeTagId: profile.safeTagId, by: "owner" },
+    });
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    return errorResponse(err, "[profiles/:id DELETE]");
   }
 }
 
