@@ -3,14 +3,13 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-const card =
-  "mt-6 rounded-2xl border border-[#2a313c] bg-[#12151a] p-5 shadow-sm";
+const card = "mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm";
 const inputClass =
-  "mt-1 w-full rounded-lg border border-[#2a313c] bg-white px-3 py-2 text-sm text-black placeholder:text-gray-400 focus:border-[#3dd6c3] focus:outline-none focus:ring-1 focus:ring-[#3dd6c3]";
+  "mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500";
 const smallBtn =
-  "rounded-lg border border-[#2a313c] px-3 py-1.5 text-xs font-medium text-[#9aa3b2] hover:border-[#3dd6c3]/40 hover:text-white disabled:opacity-50";
+  "rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50";
 const primaryBtn =
-  "rounded-lg bg-[#3dd6c3] px-3 py-1.5 text-xs font-semibold text-[#0b0d10] hover:bg-[#2a9f91] disabled:opacity-50";
+  "rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50";
 
 interface Contact {
   id: string;
@@ -23,33 +22,54 @@ interface Profile {
   id: string;
   firstName: string;
   surname: string;
-  preferredName?: string | null;
-  profileType?: string;
   safeTagId: string;
   emergencyMode: boolean;
-  nfcTags: { publicTagId: string }[];
+  nfcTags: { id: string; publicTagId: string; status?: string }[];
   emergencyContacts: Contact[];
 }
 
 export default function CustomerProfilePanel({
   profile,
   canEdit,
+  isOwner = false,
 }: {
   profile: Profile;
   canEdit: boolean;
+  isOwner?: boolean;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const tag = profile.nfcTags[0];
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+
+  async function deleteTag() {
+    if (!tag) return;
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch(`/api/profiles/${profile.id}/tag`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tagId: tag.id, confirm: true }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Could not delete the tag");
+        return;
+      }
+      setConfirmingDelete(false);
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function toggleEmergency() {
     setBusy(true);
     setError("");
     try {
-      const url = profile.emergencyMode
-        ? "/api/emergency/deactivate"
-        : "/api/emergency/activate";
+      const url = profile.emergencyMode ? "/api/emergency/deactivate" : "/api/emergency/activate";
       const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -67,24 +87,21 @@ export default function CustomerProfilePanel({
   }
 
   return (
-    <div className="mt-4">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+    <div>
+      <div className="mt-4 flex items-start justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-white">
-            {profile.firstName} {profile.surname}
+          <h1 className="text-2xl font-bold text-slate-900">
+            {profile.firstName} {profile.surname.charAt(0)}.
           </h1>
-          {profile.preferredName && (
-            <p className="text-sm text-[#9aa3b2]">Preferred: {profile.preferredName}</p>
-          )}
-          <p className="mt-1 text-sm text-[#9aa3b2]">{profile.safeTagId}</p>
+          <p className="text-sm text-slate-500">{profile.safeTagId}</p>
           {tag && (
             <a
               href={`/p/${tag.publicTagId}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-2 inline-block text-sm text-[#3dd6c3] hover:underline"
+              className="mt-1 inline-block text-sm text-emerald-600 hover:underline"
             >
-              Open public SafeTag page ({tag.publicTagId})
+              View public SafeTag page
             </a>
           )}
         </div>
@@ -94,45 +111,63 @@ export default function CustomerProfilePanel({
             onClick={toggleEmergency}
             className={
               profile.emergencyMode
-                ? "rounded-xl border border-[#f07178]/40 bg-[rgba(240,113,120,0.15)] px-4 py-2.5 text-sm font-semibold text-[#f07178]"
-                : "rounded-xl bg-[#f07178] px-4 py-2.5 text-sm font-semibold text-[#0b0d10]"
+                ? "rounded-lg bg-red-100 px-4 py-2 text-sm font-semibold text-red-800 hover:bg-red-200"
+                : "rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
             }
           >
-            {profile.emergencyMode
-              ? "Deactivate emergency mode"
-              : "Activate emergency mode"}
+            {profile.emergencyMode ? "Deactivate emergency mode" : "Activate emergency mode"}
           </button>
         )}
       </div>
 
-      {profile.emergencyMode && (
-        <div className="mt-4 rounded-xl border border-[#f07178]/30 bg-[rgba(240,113,120,0.12)] px-4 py-3 text-sm text-[#f07178]">
-          Emergency mode is <strong>on</strong>. Finders who scan the tag see
-          emergency contacts and limited help information only.
-        </div>
-      )}
-
       {error && (
-        <div className="mt-4 rounded-lg border border-[#f07178]/30 bg-[rgba(240,113,120,0.12)] px-3 py-2 text-sm text-[#f07178]">
+        <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
           {error}
         </div>
       )}
 
-      <div className={card}>
-        <h2 className="font-semibold text-white">How this works</h2>
-        <ul className="mt-3 space-y-2 text-sm text-[#9aa3b2]">
-          <li>• Normal mode: minimal public info when the tag is scanned.</li>
-          <li>• Emergency mode: finders see contacts so they can help quickly.</li>
-          <li>• The NFC tag only stores a URL — never your personal data.</li>
-        </ul>
-      </div>
+      <ContactsCard profileId={profile.id} contacts={profile.emergencyContacts} canEdit={canEdit} onChange={() => router.refresh()} />
 
-      <ContactsCard
-        profileId={profile.id}
-        contacts={profile.emergencyContacts}
-        canEdit={canEdit}
-        onChange={() => router.refresh()}
-      />
+      {isOwner && tag && (
+        <div className={card}>
+          <h2 className="font-semibold text-slate-900">SafeTag</h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Tag <span className="font-mono">{tag.publicTagId}</span>
+          </p>
+          {confirmingDelete ? (
+            <div className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3">
+              <p className="text-sm font-medium text-red-800">Delete this tag?</p>
+              <p className="mt-1 text-xs text-red-700">
+                This cannot be undone. The tag stops working straight away, so anyone who scans it will see
+                nothing, and its scan history is erased. Your profile and contacts are kept.
+              </p>
+              <div className="mt-2 flex gap-2">
+                <button
+                  disabled={busy}
+                  onClick={deleteTag}
+                  className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+                >
+                  Yes, delete tag
+                </button>
+                <button disabled={busy} className={smallBtn} onClick={() => setConfirmingDelete(false)}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              disabled={busy || profile.emergencyMode}
+              className="mt-3 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+              onClick={() => setConfirmingDelete(true)}
+            >
+              Delete tag
+            </button>
+          )}
+          {profile.emergencyMode && (
+            <p className="mt-2 text-xs text-slate-500">Turn off emergency mode before deleting the tag.</p>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -150,24 +185,19 @@ function ContactsCard({
 }) {
   const [form, setForm] = useState({ name: "", relationship: "", phone: "" });
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
 
   async function add() {
     setBusy(true);
-    setError("");
     try {
       const res = await fetch(`/api/profiles/${profileId}/contacts`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...form, priority: contacts.length + 1 }),
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setError(data.error || "Could not add contact");
-        return;
+      if (res.ok) {
+        setForm({ name: "", relationship: "", phone: "" });
+        onChange();
       }
-      setForm({ name: "", relationship: "", phone: "" });
-      onChange();
     } finally {
       setBusy(false);
     }
@@ -175,7 +205,6 @@ function ContactsCard({
 
   async function remove(contactId: string) {
     setBusy(true);
-    setError("");
     try {
       await fetch(`/api/profiles/${profileId}/contacts`, {
         method: "DELETE",
@@ -190,19 +219,13 @@ function ContactsCard({
 
   return (
     <div className={card}>
-      <h2 className="font-semibold text-white">Emergency contacts</h2>
-      <p className="mt-1 text-sm text-[#9aa3b2]">
-        Shown to finders when emergency mode is active.
-      </p>
-      <ul className="mt-4 space-y-2 text-sm">
+      <h2 className="font-semibold text-slate-900">Emergency contacts</h2>
+      <ul className="mt-3 space-y-2 text-sm">
         {contacts.map((c) => (
-          <li
-            key={c.id}
-            className="flex items-center justify-between gap-3 rounded-xl border border-[#2a313c] px-3 py-2.5"
-          >
+          <li key={c.id} className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2">
             <div>
-              <span className="font-medium text-white">{c.name}</span>
-              <span className="ml-2 text-xs text-[#9aa3b2]">
+              <span className="text-slate-900">{c.name}</span>
+              <span className="ml-2 text-xs text-slate-500">
                 {c.relationship} · {c.phone}
               </span>
             </div>
@@ -213,11 +236,8 @@ function ContactsCard({
             )}
           </li>
         ))}
-        {contacts.length === 0 && (
-          <p className="text-[#9aa3b2]">No emergency contacts yet.</p>
-        )}
+        {contacts.length === 0 && <p className="text-slate-500">No emergency contacts yet.</p>}
       </ul>
-      {error && <p className="mt-3 text-sm text-[#f07178]">{error}</p>}
       {canEdit && (
         <>
           <div className="mt-4 grid gap-2 sm:grid-cols-3">

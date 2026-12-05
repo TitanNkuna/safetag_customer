@@ -90,7 +90,7 @@ export default async function CustomerProfilePage({
           ← Back to dashboard
         </Link>
         {profile.emergencyMode && <AutoRefresh intervalMs={10000} />}
-        <CustomerProfilePanel profile={JSON.parse(JSON.stringify(profile))} canEdit={canEdit} />
+        <CustomerProfilePanel profile={JSON.parse(JSON.stringify(profile))} canEdit={canEdit} isOwner={isOwner} />
         {isOwner && <ShareProfileCard profileId={profile.id} codes={shareCodes} guardians={sharedWith} />}
         <div className="mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="font-semibold text-slate-900">Shared locations</h2>
